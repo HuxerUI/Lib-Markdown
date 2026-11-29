@@ -17,7 +17,7 @@ endif()
 huxerui_add_app(markdown_preview
     SOURCES src/app.cpp platform/desktop/main.cpp
     BUNDLE_NAME "HuxerUI Markdown"
-    BUNDLE_IDENTIFIER "org.huxerui.markdown.preview")
+    BUNDLE_IDENTIFIER "org.huxerui.lib.markdown.preview")
 if(TARGET HuxerUI::Markdown)
     huxerui_use_library(markdown_preview TARGET HuxerUI::Markdown)
 else()

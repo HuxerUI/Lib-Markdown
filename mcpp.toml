@@ -10,7 +10,7 @@ description = "Native CommonMark and GFM Markdown parser and declarative view co
 [package.metadata.huxerui]
 library   = "HuxerUI::Markdown"
 name      = "markdown"
-id        = "org.huxerui.markdown"
+id        = "org.huxerui.lib.markdown"
 namespace = "huxerui::markdown"
 
 [dependencies]

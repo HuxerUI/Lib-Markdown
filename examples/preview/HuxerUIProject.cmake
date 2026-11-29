@@ -6,7 +6,7 @@ if(HUXERUI_PROJECT_PLAN_OUTPUT)
   "schema": 1,
   "kind": "app",
   "name": "Markdown Preview",
-  "id": "org.huxerui.markdown.preview",
+  "id": "org.huxerui.lib.markdown.preview",
   "target": "markdown_preview"
 }
 ]=])
