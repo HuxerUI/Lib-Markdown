@@ -35,7 +35,11 @@ target_compile_options(huxerui_markdown PRIVATE
     "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_ID:MSVC>>:/W4;/permissive->"
     "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<NOT:$<CXX_COMPILER_ID:MSVC>>>:-Wall;-Wextra;-Wpedantic>")
 if(HUXERUI_MARKDOWN_BUILD_VIEW)
-    target_link_libraries(huxerui_markdown PUBLIC HuxerUI::huxerui)
+    if(TARGET HuxerUI::huxerui_static)
+        target_link_libraries(huxerui_markdown PUBLIC HuxerUI::huxerui_static)
+    else()
+        target_link_libraries(huxerui_markdown PUBLIC HuxerUI::huxerui)
+    endif()
 endif()
 if(HUXERUI_MARKDOWN_BUILD_TESTS)
     enable_testing()
