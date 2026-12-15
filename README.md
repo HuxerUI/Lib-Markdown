@@ -258,7 +258,6 @@ A root build with examples enabled builds the preview demo.
 
 Requires CMake 3.20+, a C99/C++20 toolchain, and HuxerUI 0.4.0. CI pins the official
 [`HuxerUI/HuxerUI`](https://github.com/HuxerUI/HuxerUI) commit `8d2bcea1`.
-Parser-only builds need no HuxerUI dependency.
 
 ```sh
 cmake -S . -B build -DHUXERUI_HOME=/path/to/HuxerUI \
@@ -276,15 +275,6 @@ from the build output to see mixed Chinese/English content and theme switching.
 With the testing library, the event suite also verifies instance isolation,
 handler replacement, original destinations, and unmount disconnection. Public API
 examples are compiled from [tests/api_examples.cpp](tests/api_examples.cpp).
-
-For a standalone parser build without HuxerUI:
-
-```sh
-cmake -S . -B build-parser -DHUXERUI_MARKDOWN_BUILD_VIEW=OFF \
-  -DHUXERUI_MARKDOWN_BUILD_TESTS=ON
-cmake --build build-parser --config Release --parallel
-ctest --test-dir build-parser -C Release --output-on-failure
-```
 
 HuxerUI library-graph discovery and project-plan discovery are supported without
 enabling compilers or building MD4C. The library has no generated resource package.

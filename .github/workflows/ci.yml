@@ -14,21 +14,6 @@ env:
   HUXERUI_REVISION: 8d2bcea1c9e41607e9650c5f5e7b1c9d2da3b2b4
 
 jobs:
-  parser:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Configure standalone parser
-        run: cmake -S . -B build -DHUXERUI_MARKDOWN_BUILD_VIEW=OFF -DHUXERUI_MARKDOWN_BUILD_TESTS=ON
-      - name: Build
-        run: cmake --build build --config Release --parallel 2
-      - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
-
   native:
     name: native (${{ matrix.name }})
     strategy:
