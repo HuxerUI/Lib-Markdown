@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Markdown Preview
+Exec=markdown_preview
+Icon=markdown_preview
+Categories=Utility;
+Terminal=false

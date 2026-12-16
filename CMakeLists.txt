@@ -8,16 +8,16 @@ project(lib_markdown VERSION 0.3.1 LANGUAGES NONE)
 option(HUXERUI_MARKDOWN_BUILD_TESTS "Build Markdown tests" OFF)
 option(HUXERUI_MARKDOWN_BUILD_EXAMPLES "Build the read-only preview demo" OFF)
 include("${CMAKE_CURRENT_SOURCE_DIR}/HuxerUIProject.cmake")
-if(HUXERUI_PROJECT_PLAN_ONLY)
-    return()
-endif()
 
 huxerui_add_library(huxerui_markdown
     SOURCES
         src/markdown.cpp
         src/document.cpp
         third_party/md4c/md4c.c
-        third_party/md4c/entity.c)
+        third_party/md4c/entity.c
+    PUBLIC_INCLUDES
+        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+        "$<INSTALL_INTERFACE:include>")
 add_library(HuxerUI::Markdown ALIAS huxerui_markdown)
 if(HUXERUI_LIBRARY_GRAPH_ONLY)
     return()
@@ -25,10 +25,7 @@ endif()
 
 set_target_properties(huxerui_markdown PROPERTIES CXX_EXTENSIONS OFF C_STANDARD 99 POSITION_INDEPENDENT_CODE ON)
 target_compile_features(huxerui_markdown PUBLIC cxx_std_20)
-target_include_directories(huxerui_markdown PUBLIC
-    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
-    "$<INSTALL_INTERFACE:include>"
-    PRIVATE third_party/md4c)
+target_include_directories(huxerui_markdown PRIVATE third_party/md4c)
 target_compile_options(huxerui_markdown PRIVATE
     "$<$<C_COMPILER_ID:MSVC>:/utf-8>"
     "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_ID:MSVC>>:/W4;/permissive->"

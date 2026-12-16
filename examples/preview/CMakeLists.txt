@@ -7,17 +7,38 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     endif()
     project(markdown_preview VERSION 0.3.1 LANGUAGES NONE)
     include("${CMAKE_CURRENT_SOURCE_DIR}/HuxerUIProject.cmake")
-    if(HUXERUI_PROJECT_PLAN_ONLY)
-        return()
-    endif()
     # The preview registers the library itself; do not recursively add the preview.
     set(HUXERUI_MARKDOWN_BUILD_EXAMPLES OFF)
 endif()
 
+set(_markdown_preview_sources src/app.cpp)
+if(WIN32)
+    file(GLOB APP_PLATFORM_SOURCE_FILES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows/*.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows/*.cxx")
+    list(APPEND _markdown_preview_sources ${APP_PLATFORM_SOURCE_FILES})
+elseif(APPLE AND NOT IOS)
+    file(GLOB APP_PLATFORM_SOURCE_FILES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/macos/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/macos/*.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/macos/*.cxx")
+    list(APPEND _markdown_preview_sources ${APP_PLATFORM_SOURCE_FILES})
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    file(GLOB APP_PLATFORM_SOURCE_FILES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/*.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/*.cxx")
+    list(APPEND _markdown_preview_sources ${APP_PLATFORM_SOURCE_FILES})
+endif()
+
 huxerui_add_app(markdown_preview
-    SOURCES src/app.cpp platform/desktop/main.cpp
+    SOURCES ${_markdown_preview_sources}
     BUNDLE_NAME "HuxerUI Markdown"
     BUNDLE_IDENTIFIER "org.huxerui.lib.markdown.preview")
+if(COMMAND huxerui_configure_project_app)
+    huxerui_configure_project_app(markdown_preview)
+endif()
 if(TARGET HuxerUI::Markdown)
     huxerui_use_library(markdown_preview TARGET HuxerUI::Markdown)
 else()
