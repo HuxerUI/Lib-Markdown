@@ -28,6 +28,13 @@ The component uses HuxerUI's platform-neutral views and supports its Windows,
 macOS, Linux, Android, iOS, and Web backends. The initial native build and runtime
 tests were verified on Windows; CI also checks the parser on Linux and macOS.
 
+## Showcase
+
+![Markdown source and its native preview show a table, a task list, and a fenced C++ block in light and dark themes](docs/showcase/field-notes.webp)
+
+Follow the observing plan as the app updates the Markdown source on the left. The read-only preview
+on the right reflects the new exposure time and completed task, then switches to the dark theme.
+
 ## Quick start
 
 ```cmake
