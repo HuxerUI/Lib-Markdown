@@ -14,7 +14,7 @@ id        = "org.huxerui.lib.markdown"
 namespace = "huxerui::markdown"
 
 [dependencies]
-huxerui.huxerui = "0.9.0"
+huxerui.huxerui = "0.9.5"
 
 [targets.huxerui_markdown]
 kind = "lib"
