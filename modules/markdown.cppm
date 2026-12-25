@@ -22,6 +22,7 @@ export namespace huxerui::markdown {
     using huxerui::markdown::Markdown;
     using huxerui::markdown::MarkdownAdmonitionRenderer;
     using huxerui::markdown::MarkdownAutolinkOptions;
+    using huxerui::markdown::MarkdownBlockQuoteRenderer;
     using huxerui::markdown::MarkdownCodeBlockRenderer;
     using huxerui::markdown::MarkdownDocument;
     using huxerui::markdown::MarkdownEdit;
@@ -41,6 +42,8 @@ export namespace huxerui::markdown {
     using huxerui::markdown::MarkdownStandaloneMathRenderer;
     using huxerui::markdown::MarkdownStream;
     using huxerui::markdown::MarkdownStyle;
+    using huxerui::markdown::MarkdownTableColumnSizing;
+    using huxerui::markdown::MarkdownTableRenderer;
     using huxerui::markdown::MarkdownTextDecorator;
     using huxerui::markdown::MarkdownVirtualizationOptions;
     using huxerui::markdown::MarkdownWikiLinkActivation;

@@ -19,91 +19,91 @@ inline huxerui::markdown::ParseOptions DemoParseOptions() {
 
 inline const std::array<Sample, 7>& Samples() {
   static const std::array<Sample, 7> samples{{
-    {"基础排版", R"md(# 你好，Markdown
+    {"Typography", R"md(# Hello, Markdown
 
-用原生 HuxerUI 组件阅读和展示 Markdown。
+Read and present Markdown with native HuxerUI views.
 
-## 一段文字，多种表达
+## Rich Inline Formatting
 
-这里有 **粗体**、*斜体*、***嵌套强调***、~~删除线~~ 和 `inline code`。
-中文、English、日本語和 emoji 😀 都可以自然混排。
+Support for **bold**, *italic*, ***nested emphasis***, ~~strikethrough~~, and `inline code`.
+Unicode text and emoji 😀 wrap and copy cleanly.
 
-> 好的阅读体验，从清晰的文字开始。
+> Good reading ergonomics start with clear typography and calm contrast.
 >
-> 试试切换深色主题，或选中文字复制。
+> Toggle dark mode, compact layout, or select text to copy.
 
-### 换行与转义
+### Line Breaks & Escapes (`SoftBreakMode`)
 
-普通换行会合并为一段。
-这一行接在上一行后面。
+Ordinary line breaks merge into a paragraph.
+This line continues directly after the previous one.
 
-行尾反斜杠产生硬换行。\
-现在是新的一行。
+A trailing backslash creates a hard break.\
+This starts on a new line.
 
-\*这不是斜体\*，实体也会解码：&copy; &amp; &#x1F600;
+\*Not italic\*, and HTML entities decode: &copy; &amp; &#x1F600;
 
 ---
 
-从上方选择其他样例，或修改源码体验自动预览。关闭实时预览后可点击「渲染」。
+Pick another sample above or edit the source for live preview. Pause Live Preview to render manually.
 )md"},
-    {"列表与表格", R"md(# 列表与表格
+    {"Lists & Tables", R"md(# Lists & Tables
 
-## 项目清单
+## Checklist & Nested Lists
 
-3. 使用自定义起始编号
-4. 在列表中嵌套内容
-   - 原生文本与布局
-   - **强调**重点信息
-     - 更深一层的列表
+3. Ordered list with a custom starting ordinal
+4. Nested containers inside list items
+   - Native text and layout
+   - **Emphasized** details
+     - Deeper nesting level
 
-- [x] 完成 Markdown 解析
-- [x] 支持明暗主题
-- [ ] 创建你的下一篇文档
+- [x] Implement CommonMark & GFM parsing
+- [x] Support light, dark, and compact themes
+- [ ] Write your next document
 
-## 版本计划
+## Release Matrix
 
-| 功能 | 状态 | 优先级 |
+| Feature | Status | Priority |
 | :--- | :---: | ---: |
-| **富文本** | 已支持 | 1 |
-| 表格横向滚动 | 已支持 | 2 |
-| 自定义渲染 | 可接入 | 3 |
+| **Attributed text** | Supported | 1 |
+| Adaptive table columns with horizontal scrolling | Supported | 2 |
+| Custom renderers | Opt-in | 3 |
 
-缩小窗口，试试横向滚动表格。任务复选框用于只读展示。
+Resize the window to scroll wide tables horizontally. Task checkboxes are read-only presentation.
 
-> 引用中也可以包含列表：
+> Block quotes can also contain nested lists:
 >
-> - 第一项
-> - 第二项
+> - First quoted item
+> - Second quoted item
 )md"},
-    {"链接与边界", R"md(# 链接与边界
+    {"Links & Safety", R"md(# Links & Safety
 
-点击 [HuxerUI](https://github.com/HuxerUI/HuxerUI)，底部会显示回调收到的地址。
+Click [HuxerUI](https://github.com/HuxerUI/HuxerUI) to inspect the link activation event in the status bar.
 
-相对路径：[阅读说明](../README.md) · [中文路径](../文档/说明.md) · [页内锚点](#details)
+Relative targets: [Read guide](../README.md) · [Anchored section](#details)
 
-相邻链接：[第一个](https://example.com/one)[第二个](https://example.com/two)
+Adjacent links: [First](https://example.com/one)[Second](https://example.com/two)
 
-引用链接也可以使用：[组织主页][org]。
+Reference-style links also work: [Organization Home][org].
 
 [org]: https://github.com/HuxerUI "HuxerUI organization"
 
-## 安全边界
+## Policy Boundary
 
-这个 [脚本地址](javascript:alert%281%29) 会保留文字，但不会成为可点击链接。
+This [script target](javascript:alert%281%29) stays readable as plain text and is never interactive.
 
-HTML 标签按文字展示：<strong>这里不会执行 HTML</strong>。
+Raw HTML renders literally: <strong>HTML is never executed here</strong>.
 
-未接入图片加载器时显示替代文字：
+Without an image loader, images display their alt text:
 
-![示例图片的替代文字](https://example.com/image.png)
+![Sample image alt text](https://example.com/image.png)
 
 ## details
 
-demo 只显示链接回调，不会打开浏览器或发起网络请求。
+The demo only reports link callbacks and never opens a browser or fetches network URLs.
 )md"},
-    {"自定义渲染", R"md(# 自定义渲染
+    {"Custom Renderers", R"md(# Custom Renderers
 
-此样例打开自定义渲染开关：代码块显示语言与行号，独占段落图片交给应用绘制。
+This sample enables custom renderers: code blocks gain language headers and line numbers, and standalone images draw via Canvas.
 
 ```cpp
 #include <huxerui/markdown.h>
@@ -113,63 +113,63 @@ View Article() {
 }
 ```
 
-## 本地示意图
+## Local Diagram
 
-![山与日落](demo:landscape "本地绘制，无需下载")
+![Mountain and sunset](demo:landscape "Drawn locally without network downloads")
 
-这个 `demo:landscape` 地址由 demo 自己识别，展示本地 Canvas 画面。
-切换「自定义渲染」可以对比组件默认的代码块和图片替代文字。
+The `demo:landscape` destination is recognized by the app to draw a local Canvas graphic.
+Toggle Custom Renderers to compare with the built-in code block and alt-text defaults.
 )md"},
-    {"长文档", [] {
-      std::string text = "# 长文档阅读\n\n20 个章节，用于体验滚动与增量更新。编辑末尾内容，观察底部重解析字节数和复用块数。\n\n";
+    {"Long Document", [] {
+      std::string text = "# Long Document\n\n20 sections for testing scrolling, virtualization, and incremental parsing. Edit near the end and watch the parse stats below.\n\n";
       for (int i = 1; i <= 20; ++i) {
-        text += "## 第 " + std::to_string(i) + " 节\n\n";
-        text += "这是一段包含 **重点**、*提示* 和 `code` 的说明。中文和 English 混排，"
-                "段落会随着可用宽度自动换行。\n\n";
-        text += "- 保留预解析文档，切换主题时复用\n- 选中文字并复制\n\n";
+        text += "## Section " + std::to_string(i) + "\n\n";
+        text += "A paragraph mixing **emphasis**, *italics*, and `inline_code`. "
+                "Lines wrap naturally to the available viewport width with comfortable reading line height.\n\n";
+        text += "- Reuse pre-parsed snapshots across theme switches\n- Select and copy across offscreen blocks\n\n";
       }
       return text;
     }()},
-    {"MD4C 扩展", R"md(# MD4C 原生扩展
+    {"MD4C Extensions", R"md(# MD4C Extensions
 
-==高亮文字==、++新增文字++、_下划线_，以及 **==嵌套格式==**。
+==Highlighted text==, ++inserted text++, _underlined_, and **==nested marks==**.
 
-Wiki 链接：[[文档/开始|项目文档]]，目标交给应用处理。
+Wiki link: [[docs/getting-started|Project Docs]], handled by the host application.
 
-剧透：||点击揭示 **隐藏内容** 与 [链接](../spoiler.md)||，每个剧透单独揭示。
+Spoiler: ||Click to reveal **hidden text** and [link](../spoiler.md)||; each spoiler reveals independently.
 
 > [!NOTE]
-> 提示内容支持 **粗体** 和 ==高亮==。
+> Admonition bodies support **bold** and ==highlights==.
 
 > [!TIP]
-> 切换虚拟化，比较长文档的按需挂载。
+> Toggle Virtualized to compare lazy mounting on long documents.
 
 > [!IMPORTANT]
-> 扩展通过 ParseOptions 显式开启。
+> Optional extensions are enabled explicitly through ParseOptions.
 
 > [!WARNING]
-> 启用下划线后，请使用星号输入斜体。
+> When underline is enabled, use asterisks for italic and bold emphasis.
 
 > [!CAUTION]
-> Wiki 链接不会自动转换为网址或打开浏览器。
+> Wiki targets are opaque page identifiers and are never opened as URLs.
 
-脚注示例[^说明]，同一脚注再次引用[^说明]，另一个脚注[^第二]。
+Footnote example[^note], referenced again[^note], and another footnote[^second].
 
-[^说明]: 脚注保留中文标签，按首次引用顺序编号。
-[^第二]: 后追加的定义可能影响前文，自动回退全量解析。
+[^note]: Footnotes preserve their decoded labels and number in first-reference order.
+[^second]: Appended definitions can affect earlier content and trigger a full reparse.
 )md"},
-    {"公式与空行", R"md(# 公式语法与空行
+    {"Math & Blank Lines", R"md(# Math & Blank Lines
 
-混排中的 $x^2 + y^2$ 以等宽 LaTeX 源码显示，尚未接入行内公式排版。
+Mixed inline math $x^2 + y^2$ displays literal monospace LaTeX source without a TeX typesetting engine.
 
 $$\frac{a}{b}$$
 
-上方独占公式进入自定义渲染接口。此卡片仅展示源码，不是数学排版引擎。
+The standalone formula above routes to `standalone_math_renderer`. This card displays raw source only.
 
 
-这里之前有两个空行，保留为显式空白块，可同时测试虚拟化与复制。
+Two explicit blank lines precede this paragraph and are preserved across virtualization and copy.
 
-`$代码中的内容保持字面$`，未闭合的 $标记也保持字面。
+`$literal inside code$` and unclosed $delimiters stay literal.
 )md"},
   }};
   return samples;

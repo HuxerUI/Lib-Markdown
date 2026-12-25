@@ -25,7 +25,7 @@ int main() { return Run([] {
   CHECK(masked.links.size() == 1 && masked.links.front().kind == NodeKind::Spoiler);
   bool found_mask = false;
   for (const auto& range : masked.text.StyleRanges()) {
-    if (range.style.background == style.spoiler_cover) {
+    if (range.style.background && range.style.background->color == style.spoiler_cover) {
       CHECK(range.style.foreground == style.spoiler_cover);
       found_mask = true;
     }

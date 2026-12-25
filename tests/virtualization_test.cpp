@@ -124,4 +124,26 @@ int main() { return Run([] {
   CHECK(simple.Find(UiSelector::Text("custom image")).Exists());
   CHECK(simple.Find(UiSelector::Text("code\n")).Exists());
   CHECK(!simple.FindSemantics(UiSemanticSelector::Role(SemanticRole::Link)).Exists());
+
+  // Custom blockquote_renderer preserves inner selection and table_renderer preserves logical copy.
+  Application custom_virtual([]() -> View {
+    clipboard = UseApplication().Clipboard();
+    return VirtualizedMarkdown("> quoted text\n\n| h1 | h2 |\n|---|---|\n| v1 | v2 |\n",
+        {
+          .blockquote_renderer = [](View content, const MarkdownNode&) -> View {
+            return Column{std::move(content)}.Key("virtual-quote");
+          },
+          .table_renderer = [](const MarkdownNode&) -> View {
+            return Text("custom grid").Key("virtual-table");
+          },
+        }, {.estimated_block_extent = 40, .cache_extent = 400});
+  }, {.show_debug_overlay = false});
+  UiTest custom_virtual_ui(custom_virtual, {.viewport = {600, 400}});
+  CHECK(custom_virtual_ui.Find(UiSelector::Key("virtual-quote")).Exists());
+  CHECK(custom_virtual_ui.Find(UiSelector::Key("virtual-table")).Exists());
+  const auto quote_bounds = custom_virtual_ui.Find(UiSelector::Text("quoted text")).One().bounds;
+  custom_virtual_ui.TapAt({quote_bounds.x + 4, quote_bounds.y + quote_bounds.height / 2});
+  custom_virtual_ui.PressKey(Key::A, {.control = true});
+  custom_virtual_ui.PressKey(Key::C, {.control = true});
+  CHECK(clipboard->ReadText() == "quoted text\nh1\nh2\nv1\nv2");
 }); }

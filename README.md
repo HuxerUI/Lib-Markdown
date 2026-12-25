@@ -1,9 +1,6 @@
 # Lib-Markdown
 
-[简体中文](README.zh-CN.md)
-
 The 0.3 API removes the editing surface and keeps parsing plus read-only rendering.
-See the [migration guide](docs/migration-0.3.md).
 
 Native Markdown content for [HuxerUI](https://github.com/HuxerUI/HuxerUI), with a
 CommonMark parser, configurable GFM extensions, and ordinary declarative views.
@@ -113,8 +110,7 @@ successful source, document and statistics. Sessions are synchronous and require
 serialized access; snapshots can be retained independently.
 
 This reduces parser work for suitable edits; source scans and retained AST copies
-remain linear. Rendering virtualization is a separate opt-in view. See
-[the parsing contract](docs/incremental-parsing.md) for boundaries and diagnostics.
+remain linear. Rendering virtualization is a separate opt-in view.
 
 ## Optional MD4C extensions
 
@@ -139,16 +135,14 @@ event and do not use URI policy. Admonitions (`> [!NOTE]`, TIP, IMPORTANT, WARNI
 CAUTION) display themed containers; `admonition_renderer` can replace them.
 Footnotes display `[number]` references and a definition section, ordered by first
 reference. Neither new event automatically navigates or also emits LinkActivated.
-Snapshots, streaming and virtualization support all six. See the
-[capability matrix and contracts](docs/md4c-extensions.md).
+Snapshots, streaming and virtualization support all six.
 
 `ParseOptions::math` recognizes literal LaTeX bodies as InlineMath/DisplayMath;
 the default is monospace source, not formula typesetting. A
 `standalone_math_renderer` can replace a paragraph containing only one formula;
 mixed inline formulas retain the source fallback. `preserve_blank_lines` emits
 BlankLines/count nodes with configurable `MarkdownStyle::blank_line_height` and
-interior selection separators. Both options default to off. See
-[math and blank-line contracts](docs/math.md).
+interior selection separators. Both options default to off.
 
 ## Streaming input
 
@@ -165,7 +159,6 @@ chunks preserve the previous state. `Finish()` rejects truncated UTF-8, and succ
 completion closes the stream to further appends. Markdown is parsed normally at
 each step: later input may close a fence/emphasis or resolve earlier references.
 For already complete UTF-8 strings, `MarkdownParseSession::Append(text)` is sufficient.
-See [streaming and virtualization](docs/streaming-and-virtualization.md).
 
 ## Virtualized documents
 
@@ -186,13 +179,15 @@ Unchanged prefix/suffix blocks share render records and selection identities. Ta
 appends preserve the reading position; arbitrary insertions above the viewport can
 shift it. Large individual lists/tables/code blocks are not subdivided. AST/text
 storage and snapshot comparisons remain proportional to the document, and custom
-renderer Text is unbound for selection endpoints; see the detailed contract.
+renderer Text is unbound for selection endpoints.
 
 ## Themes and custom rendering
 
 The default appearance follows the enclosing HuxerUI theme, including font family,
-body size, foregrounds, and surfaces. Use `MarkdownOptions::style` for a complete
-local appearance override; it is not an inheritable Markdown theme environment:
+body size, reading line height, neutral translucent surfaces, and foregrounds. Use
+`MarkdownStyle::CompactFromTheme(UseTheme())` for dense cards or IDE hover popups,
+or pass `MarkdownOptions::style` for a complete local appearance override (not an
+inheritable Markdown theme environment):
 
 ```cpp
 auto style = MarkdownStyle::FromTheme(UseTheme());
@@ -209,7 +204,10 @@ return Markdown(document, {
 });
 ```
 
-`standalone_image_renderer` receives a standalone paragraph's image node (`destination`,
+`blockquote_renderer` decorates a `BlockQuote` while keeping built-in rendering
+for its nested rich text, links, and selection bindings; `table_renderer` can
+replace an entire `Table` block. `standalone_image_renderer` receives a standalone
+paragraph's image node (`destination`,
 `title`, and alt text via `PlainText(node)`). Supply your loader, URI policy,
 dimensions, and placeholder there. Images otherwise render alt text; embedded
 inline images always render alt text. No image is fetched automatically.
@@ -238,7 +236,7 @@ to 8 MiB and nesting to 128; the nesting limit can be configured up to 512.
 
 ## Interactive demo
 
-The [standalone Markdown Playground](examples/preview/README.md) provides editable
+The standalone Markdown Playground (`examples/preview`) provides editable
 source beside a native preview, seven switchable samples, light/dark themes, and
 custom code/image renderer examples. Live preview coalesces changes in cancellable
 120 ms windows, updating even during continuous typing; pause it to render manually.
@@ -278,7 +276,7 @@ ctest --test-dir build -C Release --output-on-failure
 `HUXERUI_BUILD_TESTING_LIBRARY=ON` enables headless component interaction tests
 when building HuxerUI from source. Without it, view tests still cover attributed
 text, theme derivation, option validation, and link policy. Run `markdown_preview`
-from the build output to see mixed Chinese/English content and theme switching.
+from the build output to explore live preview, streaming, virtualization, compact style, and theme switching.
 With the testing library, the event suite also verifies instance isolation,
 handler replacement, original destinations, and unmount disconnection. Public API
 examples are compiled from [tests/api_examples.cpp](tests/api_examples.cpp).
@@ -288,9 +286,10 @@ enabling compilers or building MD4C. The library has no generated resource packa
 
 ## Scope
 
-Task checkboxes are presentation only. Code blocks use wrapped monospace text by
+Task checkboxes are read-only vector markers. Code blocks use wrapped monospace text by
 default; provide a renderer for highlighting or different scrolling. Table columns
-have a configurable fixed width, with per-cell wrapping and GFM alignment.
+auto-size from content within configurable min/max bounds (or use a fixed width),
+with per-cell wrapping, horizontal scrolling, and GFM alignment.
 Mathematical typesetting, diagrams and HTML execution are outside this version.
 The library renders Markdown; text editing is application-owned.
 Virtualization operates at top-level blocks; streaming uses ordinary

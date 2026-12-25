@@ -20,8 +20,9 @@ int main() { return Run([] {
   CHECK(inline_text.text.PlainText() == "bright bold added under gone");
   bool highlight = false, nested = false, underline = false, strike = false;
   for (const auto& span : inline_text.text.StyleRanges()) {
-    highlight |= span.style.background == style.highlight_background;
-    nested |= span.style.background == style.highlight_background && span.style.font_weight == FontWeight::Bold;
+    const bool has_highlight = span.style.background && span.style.background->color == style.highlight_background;
+    highlight |= has_highlight;
+    nested |= has_highlight && span.style.font_weight == FontWeight::Bold;
     underline |= span.style.decoration && HasTextDecoration(*span.style.decoration, TextDecoration::Underline);
     strike |= span.style.decoration && HasTextDecoration(*span.style.decoration, TextDecoration::StrikeThrough);
   }

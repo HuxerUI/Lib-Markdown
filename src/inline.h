@@ -23,6 +23,6 @@ struct InlineResult {
 
 InlineResult BuildInline(const MarkdownNode& node, const MarkdownStyle& theme,
                          const MarkdownLinkPolicy& policy = {}, const std::set<unsigned>* revealed_spoilers = nullptr,
-                         bool collect_source = false);
+                         bool collect_source = false, float base_font_size = 0.0F);
 
 } // namespace huxerui::markdown::detail

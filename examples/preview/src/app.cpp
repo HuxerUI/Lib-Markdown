@@ -2,11 +2,11 @@
 #include "samples.h"
 
 #include <huxerui/markdown.h>
-#include <exception>
-#include <cstdint>
-#include <sstream>
-#include <chrono>
 #include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <exception>
+#include <sstream>
 
 namespace markdown_preview {
 using namespace huxerui;
@@ -34,7 +34,7 @@ View CodeCard(const MarkdownNode& code, const ThemeSpec& theme) {
     Text(code.language.empty() ? "plain text" : code.language).With(Foreground{theme.colors.primary}),
     Column(std::move(lines)).With(Spacing(4.0F), CrossAlign(CrossAxisAlignment::Stretch)),
   }.With(Padding(16.0F), Spacing(12.0F), Background{theme.colors.surface_container_highest},
-         Border{theme.colors.outline, 1.0F}, CornerRadius(10.0F)).Key("custom-code");
+         Border(theme.colors.outline, 1.0F), CornerRadius(10.0F)).Key("custom-code");
 }
 
 View LocalImage(const MarkdownNode& image, const ThemeSpec& theme) {
@@ -55,10 +55,10 @@ View LocalImage(const MarkdownNode& image, const ThemeSpec& theme) {
 
 View MathSourceCard(const MarkdownNode& math, const ThemeSpec& theme) {
   return Column{
-    Text("LaTeX 源码 · 渲染接口示例").With(Foreground{theme.colors.primary}),
+    Text("LaTeX Source · Custom Math Renderer").With(Foreground{theme.colors.primary}),
     Text(math.text).Style({Font::Monospace(16), theme.colors.on_surface}),
   }.With(Padding(16.0F), Spacing(8.0F), CrossAlign(CrossAxisAlignment::Stretch),
-         Background{theme.colors.surface_container_highest}, Border{theme.colors.outline, 1.0F})
+         Background{theme.colors.surface_container_highest}, Border(theme.colors.outline, 1.0F))
       .Key("custom-math");
 }
 
@@ -67,7 +67,7 @@ View Panel(std::string title, View content, const ThemeSpec& theme) {
     Text(std::move(title)).Style({Font::System(16).WithWeight(FontWeight::SemiBold), theme.colors.on_surface}),
     std::move(content).With(Grow{}),
   }.With(Padding(16.0F), Spacing(12.0F), CrossAlign(CrossAxisAlignment::Stretch),
-         Background{theme.colors.surface}, Border{theme.colors.outline, 0.5F}, CornerRadius(12.0F));
+         Background{theme.colors.surface}, Border(theme.colors.outline, 0.5F), CornerRadius(12.0F));
 }
 
 struct PreviewSession {
@@ -93,10 +93,10 @@ struct PreviewSession {
 };
 
 std::string DescribeParse(const MarkdownParseStats& stats) {
-  const char* mode = stats.mode == MarkdownParseMode::Incremental ? "增量解析" :
-      stats.mode == MarkdownParseMode::Full ? "全量解析" : "内容未变化";
-  return std::string(mode) + " · 重解析 " + std::to_string(stats.parsed_bytes) +
-      " 字节 · 复用 " + std::to_string(stats.reused_blocks) + "/" + std::to_string(stats.total_blocks) + " 块";
+  const char* mode = stats.mode == MarkdownParseMode::Incremental ? "Incremental" :
+      stats.mode == MarkdownParseMode::Full ? "Full" : "Unchanged";
+  return std::string(mode) + " · Reparsed " + std::to_string(stats.parsed_bytes) +
+      " bytes · Reused " + std::to_string(stats.reused_blocks) + "/" + std::to_string(stats.total_blocks) + " blocks";
 }
 
 void PublishPreview(const std::shared_ptr<PreviewSession>& session, const std::string& source,
@@ -104,9 +104,9 @@ void PublishPreview(const std::shared_ptr<PreviewSession>& session, const std::s
   try {
     document = session->parser.Update(source);
     stats = session->parser.LastParseStats();
-    message = "已更新预览：" + std::to_string(source.size()) + " 字节";
+    message = "Preview updated: " + std::to_string(source.size()) + " bytes";
   } catch (const std::exception& error) {
-    message = std::string("无法解析：") + error.what();
+    message = std::string("Parse error: ") + error.what();
   }
 }
 
@@ -124,7 +124,7 @@ void RequestPreview(const std::shared_ptr<PreviewSession>& session, TaskScope ta
   if (session->scheduled) return;
   session->scheduled = true;
   const auto request = session->request;
-  message = "等待实时预览…";
+  message = "Scheduling live preview...";
   session->pending = tasks.Launch([=]() -> Task<void> {
     co_await Delay(std::chrono::milliseconds(120));
     if (session->request != request) co_return;
@@ -149,7 +149,7 @@ void StartReplay(const std::shared_ptr<PreviewSession>& session, TaskScope tasks
   document = MarkdownDocument{};
   stats = MarkdownParseStats{};
   streaming = true;
-  message = "流式重放中…";
+  message = "Streaming replay...";
   session->replay = tasks.Launch([=]() mutable -> Task<void> {
     MarkdownStream stream(DemoParseOptions());
     try {
@@ -161,12 +161,12 @@ void StartReplay(const std::shared_ptr<PreviewSession>& session, TaskScope tasks
         offset += count;
         stats = stream.LastParseStats();
         editor = SourceValue(std::string(stream.Source()));
-        message = "流式重放：" + std::to_string(offset) + "/" + std::to_string(source.size()) + " 字节";
+        message = "Streaming: " + std::to_string(offset) + "/" + std::to_string(source.size()) + " bytes";
       }
       document = stream.Finish();
-      message = "流式重放完成";
+      message = "Streaming complete";
     } catch (const std::exception& error) {
-      message = std::string("流式解析失败：") + error.what();
+      message = std::string("Streaming error: ") + error.what();
     }
     streaming = false;
   });
@@ -180,6 +180,7 @@ View App() {
   auto custom = UseState(false);
   auto live = UseState(true);
   auto virtualized = UseState(false);
+  auto compact_style = UseState(false);
   auto streaming = UseState(false);
   auto session = UseState(std::make_shared<PreviewSession>());
   auto tasks = UseTaskScope();
@@ -187,7 +188,7 @@ View App() {
   auto document = UseState(initial_document);
   auto document_version = UseState(std::uint64_t{0});
   auto stats = UseState(MarkdownParseStats{});
-  auto message = UseState(std::string("实时预览已开启，编辑源码后自动更新。"));
+  auto message = UseState(std::string("Live preview is on; edits update automatically."));
   Lifecycle([=]() mutable {
     session.Get()->parser.Update(Samples()[0].source);
     stats = session.Get()->parser.LastParseStats();
@@ -207,10 +208,11 @@ View App() {
             RequestPreview(session, tasks, Samples()[i].source, document, stats, message, true);
             ++document_version;
             custom = i == 3 || i == 6;
-            message = "已载入：" + Samples()[i].name;
+            message = "Loaded: " + Samples()[i].name;
           }).Key("sample-" + std::to_string(i)));
     }
     MarkdownOptions options;
+    if (compact_style) options.style = MarkdownStyle::CompactFromTheme(theme);
     if (custom) {
       options.code_block_renderer = [theme](const MarkdownNode& code) { return CodeCard(code, theme); };
       options.standalone_image_renderer = [theme](const MarkdownNode& image) { return LocalImage(image, theme); };
@@ -218,25 +220,25 @@ View App() {
     }
 
     View rendered = virtualized ? VirtualizedMarkdown(document, std::move(options))
-                                    : Markdown(document, std::move(options));
+                                : Markdown(document, std::move(options));
     rendered = std::move(rendered)
         .On<MarkdownEvents::LinkActivated>([message](const MarkdownLinkActivation& event) mutable {
-          message = "链接：" + event.destination;
+          message = "Link: " + event.destination;
         })
         .On<MarkdownEvents::WikiLinkActivated>([message](const MarkdownWikiLinkActivation& event) mutable {
-          message = "Wiki：" + event.target;
+          message = "Wiki: " + event.target;
         })
         .On<MarkdownEvents::FootnoteActivated>([message](const MarkdownFootnoteActivation& event) mutable {
-          message = "脚注：" + event.label + " · " + std::to_string(event.number) +
-              " · 引用 " + std::to_string(event.reference);
+          message = "Footnote: " + event.label + " · " + std::to_string(event.number) +
+              " · ref " + std::to_string(event.reference);
         });
     if (!virtualized) rendered = ScrollView(std::move(rendered));
-    View preview = Panel("渲染预览", std::move(rendered)
+    View preview = Panel("Preview", std::move(rendered)
         .With(ScrollBar{}).Key("preview-scroll"), theme)
         .Key(document_version.Get());
     View body = std::move(preview);
     if (show_source) {
-      View source = Panel("Markdown 源码", TextField(editor)
+      View source = Panel("Markdown Source", TextField(editor)
           .LineLimits(TextFieldLineLimits::MultiLine(1))
           .VerticalAlign(TextVerticalAlign::Top)
           .OnChanged([=](const TextEditingValue& next) mutable {
@@ -258,40 +260,43 @@ View App() {
       Row{
         Text("Markdown Playground").Style({Font::System(compact ? 22.0F : 28.0F).WithWeight(FontWeight::Bold), theme.colors.on_surface})
             .With(Grow{}),
-        Button(dark ? "浅色主题" : "深色主题")
+        Button(dark ? "Light Theme" : "Dark Theme")
             .OnClick([dark]() mutable { dark = !dark; }).Key("theme-toggle"),
       }.With(Spacing(12.0F), CrossAlign(CrossAxisAlignment::Center)),
-      Text("HuxerUI 原生 Markdown · 编辑、预览与组件扩展示例")
+      Text("Native HuxerUI Markdown · Live preview, streaming, virtualization, and custom renderers")
           .With(Foreground{theme.colors.on_surface_variant}),
       Flow(std::move(samples)).With(Spacing(8.0F)),
       Flow{
-        Button("渲染").OnClick([=]() mutable {
+        Button("Render").OnClick([=]() mutable {
           StopReplay(session, streaming);
           RequestPreview(session, tasks, editor->text, document, stats, message, true);
         }).Key("render"),
-        Button("重置样例").OnClick([=]() mutable {
+        Button("Reset Sample").OnClick([=]() mutable {
           StopReplay(session, streaming);
           editor = SourceValue(Samples()[selected].source);
           RequestPreview(session, tasks, Samples()[selected].source, document, stats, message, true);
           ++document_version;
-          message = "已重置当前样例";
+          message = "Reset current sample";
         }).Key("reset"),
-        Button(show_source ? "隐藏源码" : "显示源码")
+        Button(show_source ? "Hide Source" : "Show Source")
             .OnClick([show_source]() mutable { show_source = !show_source; }).Key("source-toggle"),
-        Checkbox("自定义渲染", custom)
+        Checkbox("Custom Renderers", custom)
             .OnChanged([custom](bool enabled) mutable { custom = enabled; }).Key("custom-toggle"),
-        Checkbox("实时预览", live).OnChanged([=](bool enabled) mutable {
+        Checkbox("Live Preview", live).OnChanged([=](bool enabled) mutable {
           live = enabled;
           if (enabled) RequestPreview(session, tasks, editor->text, document, stats, message);
-          else { session.Get()->CancelPending(); message = "实时预览已暂停，点击渲染手动更新。"; }
+          else { session.Get()->CancelPending(); message = "Live preview paused; click Render to update."; }
         }).Key("live-toggle"),
-        Checkbox("虚拟化", virtualized).OnChanged([virtualized](bool enabled) mutable {
+        Checkbox("Virtualized", virtualized).OnChanged([virtualized](bool enabled) mutable {
           virtualized = enabled;
         }).Key("virtual-toggle"),
-        Button(streaming ? "停止流式" : "流式重放").OnClick([=]() mutable {
+        Checkbox("Compact Style", compact_style).OnChanged([compact_style](bool enabled) mutable {
+          compact_style = enabled;
+        }).Key("compact-toggle"),
+        Button(streaming ? "Stop Stream" : "Stream Replay").OnClick([=]() mutable {
           if (streaming) {
             StopReplay(session, streaming);
-            message = "已停止流式重放";
+            message = "Streaming stopped";
           } else {
             StartReplay(session, tasks, Samples()[selected].source,
                         editor, document, stats, message, streaming);

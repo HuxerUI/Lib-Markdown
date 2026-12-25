@@ -1,5 +1,12 @@
 #pragma once
 
+/// @file
+/// @brief Pure C++20 CommonMark and GFM Markdown parser, AST, incremental session, and UTF-8 stream API.
+///
+/// Include <huxerui/markdown/document.h> for parser-only usage without HuxerUI UI dependencies.
+/// Use ParseMarkdown() for one-shot parsing, MarkdownParseSession for incremental edits, or MarkdownStream for
+/// arbitrary byte-chunk input.
+
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -12,153 +19,299 @@
 
 namespace huxerui::markdown {
 
-/// CommonMark/GFM syntax kinds; Code is inline code, CodeBlock is block content.
+/// Syntax node kinds produced by the Markdown parser.
+///
+/// Numeric values are not a stable serialization ABI; rebuild consumers when the enum changes.
 enum class NodeKind {
-  Document, Paragraph, Heading, BlockQuote, UnorderedList, OrderedList, ListItem,
-  ThematicBreak, CodeBlock, Table, TableHead, TableBody, TableRow, TableHeaderCell,
-  TableCell, Admonition, FootnoteSection, FootnoteDefinition, BlankLines,
-  Emphasis, Strong, Strikethrough, Underline, Highlight, Insertion, Code, Link,
-  WikiLink, FootnoteReference, InlineMath, DisplayMath, Spoiler, Image, Text,
+  /// Root container for a parsed Markdown document.
+  Document,
+  /// Block paragraph containing inline nodes.
+  Paragraph,
+  /// ATX or Setext heading with heading_level in [1, 6].
+  Heading,
+  /// Block quote container.
+  BlockQuote,
+  /// Bulleted list container.
+  UnorderedList,
+  /// Numbered list container starting at list_start.
+  OrderedList,
+  /// List item container, optionally carrying task_checked.
+  ListItem,
+  /// Horizontal rule separating blocks.
+  ThematicBreak,
+  /// Fenced or indented verbatim code block.
+  CodeBlock,
+  /// GFM table container.
+  Table,
+  /// Header section of a GFM table.
+  TableHead,
+  /// Body section of a GFM table.
+  TableBody,
+  /// Single row in a table header or body.
+  TableRow,
+  /// Header cell in a table row.
+  TableHeaderCell,
+  /// Data cell in a table row.
+  TableCell,
+  /// GitHub-style admonition container (note, tip, important, warning, caution).
+  Admonition,
+  /// Trailing document section containing referenced footnote definitions.
+  FootnoteSection,
+  /// Single referenced footnote definition block.
+  FootnoteDefinition,
+  /// Explicit run of separating blank lines reported when ParseOptions::preserve_blank_lines is enabled.
+  BlankLines,
+  /// Italic or emphasized inline span.
+  Emphasis,
+  /// Bold or strongly emphasized inline span.
+  Strong,
+  /// Struck-through inline span.
+  Strikethrough,
+  /// Underlined inline span.
+  Underline,
+  /// Highlighted inline span (`==text==`).
+  Highlight,
+  /// Inserted inline span (`++text++`).
+  Insertion,
+  /// Inline code span.
+  Code,
+  /// Inline hyperlink span with entity-decoded destination and title.
+  Link,
+  /// Wiki link span (`[[target|label]]`) with opaque application-owned destination.
+  WikiLink,
+  /// Inline reference to a footnote definition (`[^label]`).
+  FootnoteReference,
+  /// Inline LaTeX math literal (`$...$`), stored without delimiters.
+  InlineMath,
+  /// Display LaTeX math literal (`$$...$$`), stored without delimiters.
+  DisplayMath,
+  /// Concealed spoiler inline span (`||hidden||`).
+  Spoiler,
+  /// Image inline span with entity-decoded destination, title, and alt-text children.
+  Image,
+  /// Plain UTF-8 text leaf.
+  Text,
 };
 
-enum class AdmonitionKind { Note, Tip, Important, Warning, Caution };
+/// Semantic category of an Admonition block.
+enum class AdmonitionKind {
+  /// General informational note (`[!NOTE]`).
+  Note,
+  /// Helpful tip or suggestion (`[!TIP]`).
+  Tip,
+  /// Essential requirement or key information (`[!IMPORTANT]`).
+  Important,
+  /// Caution about potential pitfalls (`[!WARNING]`).
+  Warning,
+  /// High-risk warning (`[!CAUTION]`).
+  Caution,
+};
 
-/// Source alignment for a table cell. Default uses leading paragraph alignment.
-enum class CellAlignment { Default, Left, Center, Right };
+/// Column text alignment declared by a GFM table delimiter row.
+enum class CellAlignment {
+  /// No explicit alignment; uses leading paragraph alignment.
+  Default,
+  /// Left-aligned column.
+  Left,
+  /// Center-aligned column.
+  Center,
+  /// Right-aligned column.
+  Right,
+};
 
-/// Half-open UTF-8 byte range in the exact input used to produce a snapshot.
+/// Half-open UTF-8 byte range `[begin, end)` in the exact input used to produce a snapshot.
 struct MarkdownSourceRange {
+  /// Inclusive starting byte offset in the input snapshot.
   std::size_t begin = 0;
+  /// Exclusive ending byte offset in the input snapshot.
   std::size_t end = 0;
+
   bool operator==(const MarkdownSourceRange&) const = default;
 };
 
-/// Maps a half-open UTF-8 interval in visible text to bytes in the source.
-/// Transformed segments (such as decoded entities) map as indivisible tokens.
+/// Maps a half-open UTF-8 interval in visible text to bytes in the source input.
+///
+/// Transformed segments (such as decoded HTML entities or collapsed whitespace) map as indivisible tokens.
 struct MarkdownSourceSegment {
+  /// Inclusive starting byte offset in the node's visible UTF-8 text.
   std::size_t text_begin = 0;
+  /// Exclusive ending byte offset in the node's visible UTF-8 text.
   std::size_t text_end = 0;
+  /// Inclusive starting byte offset in the source Markdown input.
   std::size_t source_begin = 0;
+  /// Exclusive ending byte offset in the source Markdown input.
   std::size_t source_end = 0;
+  /// Whether visible text differs from raw source bytes and maps as an indivisible token.
   bool transformed = false;
+
   bool operator==(const MarkdownSourceSegment&) const = default;
 };
 
-/// Owned UTF-8 syntax tree. No node borrows the input or MD4C callback storage.
+/// Owned UTF-8 Markdown syntax tree node.
+///
+/// Every node owns its strings and children; no node borrows the input string or parser callback storage.
 struct MarkdownNode {
+  /// Syntax category of this node.
   NodeKind kind = NodeKind::Text;
-  /// UTF-8 literal for Text, Code, CodeBlock and math bodies (without $ delimiters).
+  /// UTF-8 literal for Text, Code, CodeBlock, FootnoteReference, and math bodies (without `$` delimiters).
   std::string text;
+  /// Ordered child nodes.
   std::vector<MarkdownNode> children;
-  /// 1..6 for Heading; zero otherwise.
+  /// Heading level in `[1, 6]` for Heading nodes; zero otherwise.
   unsigned heading_level = 0;
-  /// First ordinal of OrderedList; default 1.
+  /// Starting ordinal for OrderedList nodes; defaults to 1.
   unsigned list_start = 1;
-  /// Whether list items omit blank paragraph separation.
+  /// Whether list items omit blank-line paragraph separation.
   bool tight = false;
-  /// Only task ListItem nodes have a value; false means unchecked.
+  /// Completion state for task ListItem nodes; empty for ordinary list items.
   std::optional<bool> task_checked;
-  /// Entity-decoded link/image destination or opaque WikiLink target. Never fetched/resolved.
+  /// Entity-decoded link/image destination or opaque WikiLink target; never fetched or normalized automatically.
   std::string destination;
+  /// Entity-decoded optional link or image title.
   std::string title;
-  /// Complete decoded code-fence info string; empty for indented code or other nodes.
+  /// Complete entity-decoded code-fence info string; empty for indented code or non-code nodes.
   std::string fence_info;
-  /// First word of fence_info; empty when no language was supplied.
+  /// First whitespace-delimited token of fence_info; empty when no language was specified.
   std::string language;
+  /// Declared column alignment for TableHeaderCell and TableCell nodes.
   CellAlignment alignment = CellAlignment::Default;
-  /// Only meaningful on Admonition.
+  /// Category for Admonition nodes.
   AdmonitionKind admonition_kind = AdmonitionKind::Note;
-  /// FootnoteReference/FootnoteDefinition: assigned by first-reference order, starting at 1.
+  /// 1-based ordinal assigned by first-reference order for FootnoteReference and FootnoteDefinition nodes.
   unsigned footnote_number = 0;
-  /// Entity-decoded label; not a source coordinate or globally stable identity.
+  /// Entity-decoded footnote label; not a source coordinate or globally stable identity.
   std::string footnote_label;
-  /// FootnoteReference: ordinal among references to this definition, starting at 1.
+  /// 1-based ordinal among references to the same footnote definition (FootnoteReference only).
   unsigned footnote_reference = 0;
-  /// FootnoteDefinition: total references in this parse.
+  /// Total number of references to this footnote in the parse (FootnoteDefinition only).
   unsigned footnote_reference_count = 0;
-  /// BlankLines: count reported by MD4C; not a source position or byte offset.
+  /// Number of blank lines reported for BlankLines nodes; not a source byte offset.
   unsigned blank_line_count = 0;
-  /// Ordered segments relative to text. Gaps represent bytes without a source.
+  /// Ordered source mappings relative to text when ParseOptions::track_source_positions is enabled.
   std::vector<MarkdownSourceSegment> source_segments;
 
   bool operator==(const MarkdownNode&) const = default;
 };
 
-/// Controls display of an ordinary source line break; explicit hard breaks are unchanged.
+/// Controls how ordinary source line breaks (soft breaks) are converted into visible text.
+///
+/// Explicit hard breaks and newlines inside code blocks or code spans are unaffected.
 enum class SoftBreakMode {
-  /// Merge an ordinary source newline into one space (default).
+  /// Merge an ordinary source newline into a single space.
   Space,
-  /// Preserve an ordinary source newline as a displayed line break.
+  /// Preserve an ordinary source newline as a displayed line break (`\n`).
   LineBreak,
 };
 
-/// Bare-text autolinks only; explicit Markdown links and <angle autolinks> are
-/// parsed independently. Defaults preserve the library's previous behavior.
+/// Configures bare-text autolink detection.
+///
+/// Explicit Markdown links and `<angle>` autolinks are parsed independently.
 struct MarkdownAutolinkOptions {
+  /// Recognize bare `http://` and `https://` URLs.
   bool urls = true;
+  /// Recognize bare email addresses.
   bool emails = true;
+  /// Recognize bare `www.` links without an explicit scheme prefix.
   bool www = true;
+
   bool operator==(const MarkdownAutolinkOptions&) const = default;
 };
 
-/// Synchronous parse configuration. No UI configuration or thread scheduling.
+/// Synchronous parse configuration for ParseMarkdown(), MarkdownParseSession, and MarkdownStream.
+///
+/// Contains parsing options only; visual styling belongs in MarkdownOptions.
+/// @code
+/// auto options = ParseOptions::GitHub();
+/// options.soft_break_mode = SoftBreakMode::LineBreak;
+/// auto document = ParseMarkdown(source, options);
+/// @endcode
 struct ParseOptions {
+  /// Enable GFM pipe tables.
   bool tables = true;
+  /// Enable GFM `~~strikethrough~~` spans.
   bool strikethrough = true;
+  /// Enable GFM `[ ]` / `[x]` task list markers.
   bool task_lists = true;
+  /// Granular switches for bare-text URL, email, and `www.` autolinks.
   MarkdownAutolinkOptions autolinks;
-  /// Optional MD4C extensions, disabled by default. No third-party flags leak into this API.
-  bool highlight = false; ///< ==highlight==
-  bool insertions = false; ///< ++inserted++ (displayed with underline)
-  /// Changes _ and __ to underline; use * and ** for emphasis when enabled.
+  /// Enable `==highlight==` inline spans.
+  bool highlight = false;
+  /// Enable `++inserted++` inline spans.
+  bool insertions = false;
+  /// Enable `_underline_` spans (disables `_` and `__` for emphasis; use `*` and `**` instead).
   bool underline = false;
-  bool wiki_links = false; ///< [[target]] or [[target|label]]; opaque application-owned target.
-  bool admonitions = false; ///< > [!NOTE], TIP, IMPORTANT, WARNING, CAUTION.
-  bool footnotes = false; ///< [^label] and [^label]: definition; can affect earlier content.
-  /// Recognize $...$ / $$...$$. Stores literal LaTeX, does not validate/typeset it.
+  /// Enable `[[target]]` and `[[target|label]]` Wiki link spans with opaque application-owned targets.
+  bool wiki_links = false;
+  /// Enable GitHub-style `> [!NOTE]`, `TIP`, `IMPORTANT`, `WARNING`, and `CAUTION` admonition blocks.
+  bool admonitions = false;
+  /// Enable `[^label]` footnote references and `[^label]:` definitions.
+  bool footnotes = false;
+  /// Recognize `$...$` and `$$...$$` as literal InlineMath and DisplayMath nodes without TeX typesetting.
   bool math = false;
-  /// Emit BlankLines nodes for runs reported by MD4C; not lossless source retention.
+  /// Emit BlankLines nodes for separating blank-line runs; does not promise lossless source round-tripping.
   bool preserve_blank_lines = false;
-  bool spoilers = false; ///< ||hidden text||; visual concealment, not data protection.
-  bool collapse_whitespace = false; ///< Collapse nontrivial ordinary whitespace; code remains literal.
-  bool permissive_atx_headings = false; ///< Accept #heading without a separating space.
-  bool indented_code_blocks = true; ///< False keeps fenced code but treats indentation as paragraph content.
-  /// Does not change explicit hard breaks or newlines inside code blocks/spans.
+  /// Enable `||hidden text||` spoiler spans (visual concealment only, not data protection).
+  bool spoilers = false;
+  /// Collapse nontrivial ordinary whitespace runs into single spaces while keeping code and math literal.
+  bool collapse_whitespace = false;
+  /// Accept ATX headings without a space after `#` (for example `#heading`).
+  bool permissive_atx_headings = false;
+  /// Treat 4-space indented blocks as CodeBlock; when false, only fenced code blocks are recognized.
+  bool indented_code_blocks = true;
+  /// Conversion policy for ordinary source line breaks outside code blocks and explicit hard breaks.
   SoftBreakMode soft_break_mode = SoftBreakMode::Space;
-  /// Positive UTF-8 input-byte limit, default 8 MiB; exceeding it throws length_error.
+  /// Positive UTF-8 input byte limit (default 8 MiB); exceeding it throws std::length_error.
   std::size_t max_input_bytes = 8 * 1024 * 1024;
-  /// Positive nesting limit, default 128, maximum 512; exceeded depth throws length_error.
+  /// Positive syntax nesting limit in `[1, 512]` (default 128); exceeding it throws std::length_error.
   std::size_t max_nesting = 128;
-  /// Collect literal text mappings. Source offsets are absolute within the input snapshot.
+  /// Record MarkdownSourceSegment mappings from visible text back to source byte ranges.
   bool track_source_positions = false;
+
   bool operator==(const ParseOptions&) const = default;
-  /// Syntax presets; raw HTML remains literal in both. Individual fields remain
-  /// editable. CommonMark disables optional GFM/bare autolinks; GitHub enables
-  /// MD4C's GitHub dialect including admonitions and footnotes.
-  [[nodiscard]] static ParseOptions CommonMark();
-  [[nodiscard]] static ParseOptions GitHub();
+
+  /// Returns a CommonMark-only preset with optional GFM and bare autolink extensions disabled.
+  ///
+  /// Raw HTML remains literal text. Individual fields may still be modified afterward.
+  static ParseOptions CommonMark();
+
+  /// Returns a GitHub-dialect preset enabling tables, strikethrough, task lists, autolinks, admonitions, and footnotes.
+  ///
+  /// Raw HTML remains literal text. Individual fields may still be modified afterward.
+  static ParseOptions GitHub();
 };
 
-/// Immutable, cheaply copied document snapshot. Copies share storage; equality compares
-/// snapshot identity, not AST content. Safe to prepare on a worker and reuse on the UI thread.
+/// Immutable, cheaply copied Markdown document snapshot.
+///
+/// Copies share immutable AST storage, and equality compares snapshot identity rather than deep tree content.
+/// Safe to parse on a worker thread and pass to UI composition across recompositions.
+/// @code
+/// auto document = ParseMarkdown("# Hello\n\n**Native** Markdown.");
+/// const MarkdownNode& root = document.Root();
+/// std::string text = document.PlainText();
+/// @endcode
 class MarkdownDocument final {
 public:
-  /// Creates a valid empty document with a Document root.
+  /// Constructs a valid empty document containing an empty Document root.
   MarkdownDocument();
   MarkdownDocument(const MarkdownDocument&) = default;
   MarkdownDocument& operator=(const MarkdownDocument&) = default;
-  /// Moving retains a valid source sharing the same snapshot; no tree is copied.
+  /// Moves the handle while leaving the moved-from document valid and sharing the same snapshot.
   MarkdownDocument(MarkdownDocument&& other) noexcept : storage_(other.storage_) {}
+  /// Move-assigns the handle while leaving the moved-from document valid and sharing the same snapshot.
   MarkdownDocument& operator=(MarkdownDocument&& other) noexcept {
     storage_ = other.storage_;
     return *this;
   }
 
-  /// Borrows the root while an owner of this snapshot remains alive.
-  [[nodiscard]] const MarkdownNode& Root() const noexcept;
-  /// Returns owned UTF-8 text without markup.
-  [[nodiscard]] std::string PlainText() const;
-  /// Snapshot identity equality; separately parsed equivalent ASTs need not be equal.
+  /// Borrows the document root node while at least one owner of this snapshot remains alive.
+  /// @return Immutable root node with kind NodeKind::Document.
+  const MarkdownNode& Root() const noexcept;
+
+  /// Extracts visible UTF-8 plain text without Markdown markup.
+  /// @return Owned UTF-8 string containing visible text and image alt text.
+  std::string PlainText() const;
+
+  /// Compares snapshot identity; separately parsed identical documents need not compare equal.
   bool operator==(const MarkdownDocument&) const noexcept = default;
 
 private:
@@ -169,63 +322,113 @@ private:
   friend class MarkdownParseSession;
 };
 
-/// Parse CommonMark plus the explicitly enabled extensions in ParseOptions.
-/// HTML is literal text. Invalid UTF-8/options throw invalid_argument; resource limits
-/// throw length_error. Parsing errors throw runtime_error; allocation errors propagate.
-/// May run on a worker. Owns all resulting text; the source need only survive this call.
-/// Empty source yields a valid empty document; no incremental state is retained.
-[[nodiscard]] MarkdownDocument ParseMarkdown(std::string_view source, ParseOptions options = {});
+/// Synchronously parses UTF-8 Markdown into an immutable document snapshot.
+///
+/// Raw HTML is preserved as literal text. May run on a worker thread; source storage need only survive this call.
+/// @param source Complete valid UTF-8 Markdown source.
+/// @param options Syntax extensions, limits, and source-tracking configuration.
+/// @return Immutable MarkdownDocument owning all parsed text and nodes.
+/// @throws std::invalid_argument If source contains invalid UTF-8 or options are invalid.
+/// @throws std::length_error If input size or syntax nesting exceeds configured limits.
+/// @throws std::runtime_error If the underlying parser reports a parse failure.
+/// @code
+/// auto doc = ParseMarkdown("# Title\n\nBody text.", ParseOptions::GitHub());
+/// @endcode
+MarkdownDocument ParseMarkdown(std::string_view source, ParseOptions options = {});
 
-/// How the latest successful session update produced its snapshot.
-enum class MarkdownParseMode { Unchanged, Incremental, Full };
+/// Strategy used by a MarkdownParseSession update to produce its latest snapshot.
+enum class MarkdownParseMode {
+  /// Input matched the previous source; zero bytes were reparsed and snapshot identity was preserved.
+  Unchanged,
+  /// Unchanged leading top-level blocks were reused and only the tail from a safe restart boundary was reparsed.
+  Incremental,
+  /// The entire document was reparsed from the beginning.
+  Full,
+};
 
-/// Primary document parse work for one update, not total CPU/memory work.
-/// Source validation/comparison and copying retained AST blocks are separate from parsed_bytes.
+/// Diagnostic metrics for the primary parse work of one MarkdownParseSession update.
+///
+/// Source validation, prefix comparison, and retained AST block copying are separate from parsed_bytes.
 struct MarkdownParseStats {
+  /// Parse strategy used for the update.
   MarkdownParseMode mode = MarkdownParseMode::Unchanged;
+  /// Number of UTF-8 bytes passed to the parser for the primary document parse.
   std::size_t parsed_bytes = 0;
+  /// Number of leading top-level blocks reused without reparsing.
   std::size_t reused_blocks = 0;
+  /// Total number of top-level blocks in the resulting snapshot.
   std::size_t total_blocks = 0;
+
   bool operator==(const MarkdownParseStats&) const = default;
 };
 
-/// One replacement in the session's current source, measured in UTF-8 bytes, not
-/// HuxerUI's UTF-16 text offsets. Both boundaries must be at Unicode scalar boundaries.
+/// Single UTF-8 byte replacement applied to a MarkdownParseSession's current source.
+///
+/// Both start_byte and start_byte + removed_bytes must lie on Unicode scalar boundaries (do not pass UTF-16 offsets).
 struct MarkdownEdit {
+  /// Starting UTF-8 byte offset in the current source.
   std::size_t start_byte = 0;
+  /// Number of UTF-8 bytes removed starting at start_byte.
   std::size_t removed_bytes = 0;
+  /// Valid UTF-8 replacement text inserted at start_byte.
   std::string inserted_text;
 };
 
-/// Stateful synchronous incremental parser with immutable output snapshots.
-/// Reuses an unchanged prefix at parser-confirmed top-level restart boundaries and
-/// reparses the tail. Potential reference definitions or an unavailable safe boundary
-/// trigger full parsing. Results have the same semantics as ParseMarkdown.
-/// Source scanning and assembling the owned AST remain linear; this is not a rope,
-/// persistent-node tree, incremental renderer, or virtualized view.
-/// Confine a session to one thread (or externally serialize access); retain/copy its
-/// document snapshots independently. No UI or HuxerUI dependency is required.
+/// Stateful synchronous incremental Markdown parser producing immutable snapshots.
+///
+/// Reuses an unchanged prefix at parser-confirmed top-level restart boundaries and reparses only the tail, falling
+/// back to a full parse when potential reference/footnote definitions (`]:`) appear or no safe boundary exists.
+/// Confine each session to one thread or externally serialize access; returned snapshots are independently shareable.
+/// @code
+/// MarkdownParseSession session;
+/// auto doc = session.Update("# Title\n\nFirst paragraph.\n");
+/// doc = session.ApplyEdit({.start_byte = session.Source().size(), .inserted_text = "\nSecond.\n"});
+/// @endcode
 class MarkdownParseSession final {
 public:
+  /// Constructs an empty session with fixed parse options.
+  /// @param options Parse configuration validated immediately and retained for the lifetime of this session.
+  /// @throws std::invalid_argument If options are invalid.
   explicit MarkdownParseSession(ParseOptions options = {});
   ~MarkdownParseSession();
   MarkdownParseSession(const MarkdownParseSession&) = delete;
   MarkdownParseSession& operator=(const MarkdownParseSession&) = delete;
 
-  /// Accepts complete UTF-8 source. Equal input preserves snapshot identity and parses
-  /// zero bytes. Failure preserves Source(), Document() and LastParseStats().
+  /// Replaces the session source with a complete UTF-8 string and publishes a new snapshot.
+  ///
+  /// Equal input preserves snapshot identity and parses zero bytes. Failures preserve the prior source, document,
+  /// and statistics transactionally.
+  /// @param source Complete valid UTF-8 Markdown source.
+  /// @return Latest immutable document snapshot.
+  /// @throws std::invalid_argument If source contains invalid UTF-8.
+  /// @throws std::length_error If size or nesting limits are exceeded.
   MarkdownDocument Update(std::string_view source);
-  /// Applies one edit against the current source. Invalid byte ranges throw out_of_range;
-  /// split scalars/invalid UTF-8 throw invalid_argument; size/depth limits throw length_error.
+
+  /// Applies one UTF-8 byte edit against the current source and republishes the snapshot.
+  ///
+  /// Failures leave Source(), Document(), and LastParseStats() unchanged.
+  /// @param edit UTF-8 byte replacement aligned to Unicode scalar boundaries.
+  /// @return Latest immutable document snapshot.
+  /// @throws std::out_of_range If edit bounds fall outside Source().
+  /// @throws std::invalid_argument If edit splits a UTF-8 scalar or inserted_text is invalid UTF-8.
+  /// @throws std::length_error If resulting size or nesting exceeds limits.
   MarkdownDocument ApplyEdit(const MarkdownEdit& edit);
-  /// Appends complete UTF-8 text to the current source, using incremental parsing.
-  /// For arbitrary byte chunks (including split scalars), use MarkdownStream.
+
+  /// Appends complete valid UTF-8 text to the current source using incremental parsing.
+  ///
+  /// For arbitrary byte chunks that may split UTF-8 scalars, use MarkdownStream instead.
+  /// @param text Complete valid UTF-8 text to append.
+  /// @return Latest immutable document snapshot.
   MarkdownDocument Append(std::string_view text);
-  /// Borrowed UTF-8 source, invalidated by successful replacement or session destruction.
-  [[nodiscard]] std::string_view Source() const noexcept;
-  /// Borrowed current snapshot; copy it to retain it across updates/destruction.
-  [[nodiscard]] const MarkdownDocument& Document() const noexcept;
-  [[nodiscard]] MarkdownParseStats LastParseStats() const noexcept;
+
+  /// Borrows the current committed UTF-8 source; invalidated by subsequent successful updates or destruction.
+  std::string_view Source() const noexcept;
+
+  /// Borrows the latest snapshot; copy the returned handle to retain it across updates or destruction.
+  const MarkdownDocument& Document() const noexcept;
+
+  /// Returns parse statistics for the latest successful update.
+  MarkdownParseStats LastParseStats() const noexcept;
 
 private:
   using ValidateDocument = std::function<void(const MarkdownDocument&)>;
@@ -233,61 +436,103 @@ private:
   MarkdownDocument ApplyEdit(const MarkdownEdit& edit, const ValidateDocument& validate);
   struct Impl;
   explicit MarkdownParseSession(const Impl& snapshot);
-  [[nodiscard]] MarkdownParseSession Fork() const;
+  MarkdownParseSession Fork() const;
   std::unique_ptr<Impl> impl_;
 };
 
-/// Synchronous incremental Markdown input accepting arbitrary UTF-8 byte chunks.
-/// Buffers up to three trailing bytes of a split scalar; only complete valid UTF-8
-/// enters the parser. Markdown structures may change as more input arrives (including
-/// reference definitions affecting earlier links). No special partial-input grammar.
-/// Thread-confined, noncopyable/nonmovable. Updates are transactional on failure.
+/// Synchronous incremental Markdown stream accepting arbitrary UTF-8 byte chunks.
+///
+/// Buffers up to three trailing bytes of an incomplete UTF-8 scalar so only complete valid UTF-8 reaches the parser.
+/// Thread-confined and noncopyable; failures leave committed source, pending bytes, and snapshots unchanged.
+/// @code
+/// MarkdownStream stream;
+/// auto doc = stream.Append("# Hello\n\n\xF0\x9F");
+/// doc = stream.Append("\x98\x80\n");
+/// doc = stream.Finish();
+/// @endcode
 class MarkdownStream final {
 public:
+  /// Constructs an open stream with fixed parse options.
+  /// @param options Parse configuration validated immediately.
+  /// @throws std::invalid_argument If options are invalid.
   explicit MarkdownStream(ParseOptions options = {});
   ~MarkdownStream();
   MarkdownStream(const MarkdownStream&) = delete;
   MarkdownStream& operator=(const MarkdownStream&) = delete;
 
-  /// Rejects invalid UTF-8 and input limits, including buffered bytes. Empty or purely
-  /// incomplete chunks preserve the document/stats. Appending after Finish throws logic_error.
+  /// Appends an arbitrary byte chunk and parses all newly completed UTF-8 scalars.
+  ///
+  /// Empty chunks or chunks containing only an incomplete scalar keep the current snapshot and stats.
+  /// @param bytes Next byte slice from the stream.
+  /// @return Current immutable document snapshot.
+  /// @throws std::logic_error If the stream has already finished.
+  /// @throws std::invalid_argument If bytes complete an invalid UTF-8 sequence.
+  /// @throws std::length_error If total committed plus pending bytes exceed max_input_bytes, or nesting exceeds limit.
   MarkdownDocument Append(std::string_view bytes);
-  /// Marks completion; throws invalid_argument for a truncated scalar without closing
-  /// the stream, so its remaining bytes can still arrive. Idempotent after success.
+
+  /// Completes the stream and closes it to further appends.
+  ///
+  /// Throws without closing if trailing incomplete UTF-8 bytes remain so the caller can supply the rest.
+  /// Idempotent once finished.
+  /// @return Final immutable document snapshot.
+  /// @throws std::invalid_argument If pending incomplete UTF-8 bytes remain.
   MarkdownDocument Finish();
-  /// Borrowed committed UTF-8 source, excluding pending bytes. Invalidated on replacement.
-  [[nodiscard]] std::string_view Source() const noexcept;
-  [[nodiscard]] const MarkdownDocument& Document() const noexcept;
-  [[nodiscard]] MarkdownParseStats LastParseStats() const noexcept;
-  [[nodiscard]] std::size_t PendingByteCount() const noexcept;
-  [[nodiscard]] bool IsFinished() const noexcept;
+
+  /// Borrows committed complete UTF-8 source excluding pending buffered bytes; invalidated on update or destruction.
+  std::string_view Source() const noexcept;
+
+  /// Borrows the latest committed document snapshot.
+  const MarkdownDocument& Document() const noexcept;
+
+  /// Returns parse statistics for the latest committed parse.
+  MarkdownParseStats LastParseStats() const noexcept;
+
+  /// Returns the number of buffered trailing bytes awaiting completion of a split UTF-8 scalar (0..3).
+  std::size_t PendingByteCount() const noexcept;
+
+  /// Returns whether Finish() has succeeded and closed the stream.
+  bool IsFinished() const noexcept;
 
 private:
   struct Impl;
   std::unique_ptr<Impl> impl_;
 };
 
-/// Default interaction policy: http(s), mailto and relative targets are allowed.
-/// Other explicit URI schemes, protocol-relative URLs and ASCII controls are rejected.
-/// Parsing always preserves destinations; the renderer applies this policy to links.
-/// This is an allow-policy predicate, not URI validation or a navigation safety guarantee.
-[[nodiscard]] bool IsDefaultLinkAllowed(std::string_view target) noexcept;
+/// Evaluates the default link interaction policy for a decoded destination.
+///
+/// Allows `http`, `https`, `mailto`, and relative targets; rejects other explicit schemes, protocol-relative URLs,
+/// backslashes, and ASCII control characters. This is an allow-policy predicate, not a full URI validator.
+/// @param target Entity-decoded link destination.
+/// @return True if links to target are interactive by default.
+bool IsDefaultLinkAllowed(std::string_view target) noexcept;
 
-/// Visible content of a node; inline markup is removed, images contribute alt text.
-[[nodiscard]] std::string PlainText(const MarkdownNode& node);
+/// Extracts visible UTF-8 text from a syntax node, removing inline markup and using alt text for images.
+/// @param node Root or subtree node to flatten.
+/// @return Owned UTF-8 plain text.
+std::string PlainText(const MarkdownNode& node);
 
+/// Flattened visible text paired with source-byte mappings rebased into text.
 struct MarkdownMappedText {
+  /// Flattened visible UTF-8 text.
   std::string text;
+  /// Source segments ordered relative to text.
   std::vector<MarkdownSourceSegment> source_segments;
 };
 
-/// Flattens PlainText and rebases its segments into the flattened string.
-[[nodiscard]] MarkdownMappedText PlainTextWithSource(const MarkdownNode& node);
+/// Flattens PlainText() for a node and rebases its MarkdownSourceSegment entries into the flattened string.
+/// @param node Node parsed with ParseOptions::track_source_positions enabled.
+/// @return Owned visible text and corresponding source segments.
+MarkdownMappedText PlainTextWithSource(const MarkdownNode& node);
 
-/// Resolves a UTF-8 text selection into source ranges in display order. Adjacent source
-/// ranges are merged. Pass the segments collected for this text by the parser or renderer.
-/// Returns nullopt for empty, invalid, or partially unmapped selections.
-[[nodiscard]] std::optional<std::vector<MarkdownSourceRange>> ResolveMarkdownSourceRanges(
+/// Resolves a UTF-8 byte interval `[begin, end)` in visible text into merged source byte ranges in display order.
+///
+/// Adjacent source ranges are merged. Transformed segments map as indivisible source intervals.
+/// @param text Visible UTF-8 text corresponding to segments.
+/// @param segments Ordered source segments produced by the parser or renderer.
+/// @param begin Inclusive UTF-8 byte offset in text at a Unicode scalar boundary.
+/// @param end Exclusive UTF-8 byte offset in text at a Unicode scalar boundary.
+/// @return Merged source byte ranges, or std::nullopt if the interval is empty, invalid, or partially unmapped.
+std::optional<std::vector<MarkdownSourceRange>> ResolveMarkdownSourceRanges(
     std::string_view text, std::span<const MarkdownSourceSegment> segments, std::size_t begin, std::size_t end);
 
 } // namespace huxerui::markdown

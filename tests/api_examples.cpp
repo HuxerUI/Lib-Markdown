@@ -85,4 +85,20 @@ MarkdownDocument ConfiguredSyntax(std::string_view source) {
   options.indented_code_blocks = false;
   return ParseMarkdown(source, options);
 }
+
+View CompactHoverCard(MarkdownDocument document) {
+  return Scope([document] {
+    auto style = MarkdownStyle::CompactFromTheme(UseTheme());
+    style.table_column_sizing = MarkdownTableColumnSizing::Auto;
+    return Markdown(document, {
+      .style = style,
+      .blockquote_renderer = [](View content, const MarkdownNode&) -> View {
+        return std::move(content).With(Padding(8.0F));
+      },
+      .table_renderer = [](const MarkdownNode& table) -> View {
+        return Text(PlainText(table));
+      },
+    });
+  });
+}
 } // namespace markdown_examples
