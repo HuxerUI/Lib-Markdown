@@ -1,13 +1,29 @@
-/build*/
-/.cache/
+# Build trees generated in this checkout
 /.huxerui/
-/examples/*/.huxerui/
-/examples/*/dist/
-/.vs/
-/.idea/
-/CMakeUserPresets.json
-/compile_commands.json
+/dist/
+/build/
+/build-*/
+/cmake-build-*/
+
+# Local caches and tooling state
+/.cache/
 /traces/
-/test/
+
+# Editors and IDEs
+/.idea/
+/.vscode/
+/.vs/
+/.agents/
+
+# OS and editor scratch files
+.DS_Store
+Thumbs.db
 *.user
 *.swp
+
+# Generated CMake and example state
+/CMakeUserPresets.json
+/compile_commands.json
+/examples/*/.huxerui/
+/examples/*/dist/
+/test/
